@@ -46,6 +46,7 @@ Frequently referenced when relevant
 - Nukes
 - Anime
 - Rap
+- Mario, but can't beat World 2 (desert world) and 3 (ice world) of New Super Mario Bros Wii
 
 Minor interests:
 Only brought up occasionally or when relevant
