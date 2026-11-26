@@ -30,6 +30,8 @@ export async function generateChatCompletion(
         model,
         messages,
         temperature: 0.8,
+        // @ts-expect-error NIM-specific parameter not in OpenAI SDK types
+        chat_template_kwargs: { enable_thinking: false },
     });
 
     const content = response?.choices?.[0]?.message?.content;
