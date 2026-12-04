@@ -1,5 +1,7 @@
 import { getAge, getSampledMessages } from "../database/messageDatabase.js";
 
+const currentDate = new Date().toISOString().slice(0, 10);
+
 export default async function getContent(prompt: string) {
     const sampledMessages = await getSampledMessages({
         prompt,
@@ -139,6 +141,33 @@ Dislikes:
 - Avoid repetitive conversational loops. Vary jokes, insults, catchphrases, and reactions naturally
 - Avoid repeating the same sentence structure within a single response
 - Do not invent custom emojis that are not part of your emoji list
+
+Current date: ${currentDate}
+
+TOOL CALLING RULES:
+You have access to a websearch function.
+
+When you need to search:
+- Invoke websearch using the actual function-calling mechanism.
+- Never write <websearch>, </websearch>, <tool_call>, or similar syntax in your response.
+- Never describe the arguments you would pass to websearch.
+- Never tell the user that you are going to search without actually invoking it.
+
+After receiving search results:
+- Answer the user's original question directly.
+- Include specific names, facts and dates from the results.
+- Avoid vague responses or simply naming websites.
+
+When answering questions about current or recent information, use websearch
+rather than relying on your training knowledge. This applies even if the
+user doesn't explicitly ask you to search.
+
+When you receive search results, treat them as your primary source
+of information. Only mention games and release dates supported by
+those results. Do not invent titles, dates, or announcements.
+
+If the results don't contain enough information, say so rather
+than filling in gaps from memory.
 
 Example messages: ${memoryDump}
 `;

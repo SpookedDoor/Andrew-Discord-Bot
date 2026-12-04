@@ -202,23 +202,32 @@ export default {
                         );
                     }
 
+                    let imageAttachments: AttachmentBuilder[] = [];
+
                     if (!reply) {
                         console.log(
                             `Model used: ${model}, Location: ${message.guild.name} - ${message.channel.name}, Prompt: ${prompt}`,
                         );
-                        reply = await generateChatCompletion(
-                            message.guild.id,
-                            message.author.id,
-                            prompt,
-                            finalPrompt,
-                            model,
-                            message.author.username,
-                            message.client,
-                        );
+                        const { reply: response, imageAttachments: images } =
+                            await generateChatCompletion(
+                                message.guild.id,
+                                message.author.id,
+                                prompt,
+                                finalPrompt,
+                                model,
+                                message.author.username,
+                                message.client,
+                            );
+                        reply = response;
+                        imageAttachments = images;
                     }
 
                     const gif = await aiGif(reply);
-                    const attachments = await aiAttachment(reply);
+                    let attachments = await aiAttachment(reply);
+                    if (imageAttachments.length > 0) {
+                        if (attachments) attachments.push(...imageAttachments);
+                        else attachments = imageAttachments;
+                    }
 
                     attachments
                         ? await message.reply({ content: reply, files: attachments })

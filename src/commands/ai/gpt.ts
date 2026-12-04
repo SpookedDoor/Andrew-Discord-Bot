@@ -1,12 +1,46 @@
-import { ChatInputCommandInteraction, Client, SlashCommandBuilder, TextChannel } from "discord.js";
+import {
+    AttachmentBuilder,
+    ChatInputCommandInteraction,
+    Client,
+    SlashCommandBuilder,
+    TextChannel,
+} from "discord.js";
 import type OpenAI from "openai";
 import { gptModel, openai } from "../../ai/aiSettings.js";
 import getContent from "../../ai/characterPrompt.js";
 import { addHistory, getFormattedHistory } from "../../database/dbHistoryUtils.js";
 import { aiGif } from "../../services/gifs.js";
-import { aiAttachment } from "../../utils/attachments.js";
+import { aiAttachment, createImageAttachments } from "../../utils/attachments.js";
 import { cleanReply } from "../../utils/cleanReply.js";
 import { createIdentityContext } from "../../utils/userIdentities.js";
+import { search } from "../../services/search.js";
+
+const searchTool: OpenAI.Chat.Completions.ChatCompletionTool = {
+    type: "function",
+    function: {
+        name: "websearch",
+        description:
+            "Search the internet for information. Use this tool whenever the user asks to find out, look up, or asks a question about current, recent, latest, or time-sensitive information. Do not answer questions about current information from memory when web search is available. Only skip searching for stable general knowledge or when the user explicitly asks you not to search.",
+        parameters: {
+            type: "object",
+            properties: {
+                query: {
+                    type: "string",
+                    description:
+                        "A concise search query containing the subject and relevant details.",
+                },
+                images: {
+                    type: "boolean",
+                    description:
+                        "Whether to search for images. True only for requests to find or show images; false for normal web research.",
+                },
+            },
+            required: ["query", "images"],
+            additionalProperties: false,
+        },
+        strict: true,
+    },
+};
 
 export async function generateChatCompletion(
     serverId: string | null,
@@ -26,10 +60,41 @@ export async function generateChatCompletion(
         { role: "user", content: displayName + ": " + finalPrompt },
     ];
 
-    const response = await openai.chat.completions.create({
+    let imageAttachments: AttachmentBuilder[] = [];
+
+    let response = await openai.chat.completions.create({
         model,
         messages,
         temperature: 0.8,
+        tools: [searchTool],
+        // @ts-expect-error NIM-specific parameter not in OpenAI SDK types
+        chat_template_kwargs: { enable_thinking: false },
+    });
+
+    messages.push(response.choices[0]!.message);
+
+    for (const toolCall of response.choices[0]!.message.tool_calls ?? []) {
+        if (toolCall.type !== "function") continue;
+
+        if (toolCall.function.name === "websearch") {
+            const args = JSON.parse(toolCall.function.arguments);
+            const results = await search(args.query, args.images);
+
+            if (args.images) imageAttachments = await createImageAttachments(results.results);
+
+            messages.push({
+                role: "tool",
+                tool_call_id: toolCall.id,
+                content: JSON.stringify({ results }),
+            });
+        }
+    }
+
+    response = await openai.chat.completions.create({
+        model,
+        messages,
+        temperature: 0.8,
+        tool_choice: "none",
         // @ts-expect-error NIM-specific parameter not in OpenAI SDK types
         chat_template_kwargs: { enable_thinking: false },
     });
@@ -47,7 +112,7 @@ export async function generateChatCompletion(
     await addHistory(serverId, userId, "Andrew", "Andrew: " + reply, "assistant");
 
     console.log(`AI response: ${reply}`);
-    return reply;
+    return { reply, imageAttachments };
 }
 
 export default {
@@ -72,7 +137,7 @@ export default {
                 }, Prompt: ${prompt}`,
             );
 
-            const reply = await generateChatCompletion(
+            const { reply, imageAttachments } = await generateChatCompletion(
                 interaction.guild?.id ?? null,
                 interaction.user.id,
                 prompt ?? "",
@@ -83,7 +148,11 @@ export default {
             );
 
             const gif = await aiGif(reply);
-            const attachments = await aiAttachment(reply);
+            let attachments = await aiAttachment(reply);
+            if (imageAttachments.length > 0) {
+                if (attachments) attachments.push(...imageAttachments);
+                else attachments = imageAttachments;
+            }
 
             attachments
                 ? await interaction.editReply({ content: reply, files: attachments })
