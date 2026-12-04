@@ -108,7 +108,8 @@ export default {
                 message.reference &&
                 (await message.fetchReference())?.author?.id === message.client.user.id;
             const triggeredByRealAndrew =
-                message.author.id === "1014404029146726460" && lowerCaseMessage.includes("bot");
+                message.author.id === "1014404029146726460" &&
+                lowerCaseMessage.toLowerCase().split(" ").includes("bot");
             const triggered =
                 botWasMentioned || triggeredByKeyword || isReplyToBot || triggeredByRealAndrew;
 
