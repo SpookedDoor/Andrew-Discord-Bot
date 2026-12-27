@@ -19,17 +19,18 @@ export async function getHistory(
     userId: string,
     limit: number,
 ): Promise<History[]> {
-    const id = serverId || userId;
-    let query =
-        "SELECT username, content, role FROM server_history WHERE server_id = $1 ORDER BY created_at ASC";
-    const params = [id];
-
-    if (limit && limit > 0) {
-        query += " LIMIT $2";
-        params.push(limit.toString());
-    }
-
-    const { rows } = await db.query<History>(query, params);
+    const { rows } = await db.query<History>(
+        `SELECT username, content, role
+        FROM (
+            SELECT id, username, content, role, created_at
+            FROM server_history
+            WHERE server_id = $1
+            ORDER BY created_at DESC, id DESC
+            LIMIT $2
+        ) AS recent
+        ORDER BY created_at ASC, id ASC`,
+        [serverId || userId, limit],
+    );
     return rows;
 }
 
@@ -39,11 +40,10 @@ export async function getFormattedHistory(
     limit: number,
 ): Promise<FormattedHistory[]> {
     const rows = await getHistory(serverId, userId, limit);
-
     return rows.map((row) => {
         return {
             role: row.role === "assistant" ? "assistant" : "user",
-            content: row.content,
+            content: row.role === "user" ? `${row.username}: ${row.content}` : row.content,
         };
     });
 }

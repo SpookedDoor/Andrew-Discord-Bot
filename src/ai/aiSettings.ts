@@ -15,8 +15,8 @@ const apiKey = process.env.NVIDIA_API_KEY as string;
 // If using koboldcpp, change ALL of these to "koboldcpp"
 // For vision to work locally, download the correct mmproj from https://huggingface.co/koboldcpp/mmproj/tree/main
 // Example: If you are using a model based on Llama3, download the one that says Llama3, then you would insert it into Loaded Files > Vision mmproj
-export const gptModel = "nvidia/nemotron-3.5-lightning-30b-a3b";
-export const gptimageModel = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+export const gptModel = "qwen/qwen4-35b-a3b";
+export const gptimageModel = "qwen/qwen4-35b-a3b";
 
 import OpenAI from "openai";
 export const openai = new OpenAI({ baseURL, apiKey });

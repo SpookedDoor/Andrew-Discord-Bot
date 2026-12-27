@@ -51,7 +51,7 @@ export async function generateChatCompletion(
     username: string,
     client: Client,
 ) {
-    const history = await getFormattedHistory(serverId, userId, 10);
+    const history = await getFormattedHistory(serverId, userId, 20);
     const { displayName, identityContext } = await createIdentityContext(userId, username, client);
 
     const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
