@@ -5,8 +5,10 @@ import {
     SlashCommandBuilder,
     TextChannel,
 } from "discord.js";
+import type OpenAI from "openai";
 import { gptModel, openai } from "../../ai/aiSettings.js";
 import getContent from "../../ai/characterPrompt.js";
+import { search, searchTool } from "../../services/search.js";
 import { cleanReply } from "../../utils/cleanReply.js";
 
 const LASTFM_API_KEY = process.env.LASTFM_API_KEY;
@@ -89,19 +91,46 @@ async function rateSong(trackInfo: string, extraInfo: string | null) {
     const finalPrompt = [
         prompt,
         `If the song isn't made by Kanye, don't mention Kanye and don't complain if it isn't Kanye. Don't mention playcount or listeners. 
-        Don't comment on popularity. Give a detailed review. Give a score out of 10.`,
+        Give a detailed review. Give a score out of 10.`,
         extraInfo,
     ]
         .filter(Boolean)
         .join("\n");
 
-    const response = await openai.chat.completions.create({
+    const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+        { role: "system", content: await getContent(prompt) },
+        { role: "user", content: finalPrompt },
+    ];
+
+    let response = await openai.chat.completions.create({
         model: gptModel,
-        messages: [
-            { role: "system", content: await getContent(prompt) },
-            { role: "user", content: finalPrompt },
-        ],
+        messages,
         temperature: 0.8,
+        tools: [searchTool],
+    });
+
+    messages.push(response.choices[0]!.message);
+
+    for (const toolCall of response.choices[0]!.message.tool_calls ?? []) {
+        if (toolCall.type !== "function") continue;
+
+        if (toolCall.function.name === "websearch") {
+            const args = JSON.parse(toolCall.function.arguments);
+            const results = await search(args.query);
+
+            messages.push({
+                role: "tool",
+                tool_call_id: toolCall.id,
+                content: JSON.stringify({ results }),
+            });
+        }
+    }
+
+    response = await openai.chat.completions.create({
+        model: gptModel,
+        messages,
+        temperature: 0.8,
+        tool_choice: "none",
     });
 
     const content = response?.choices?.[0]?.message?.content;
@@ -171,7 +200,7 @@ export default {
                         : `${interaction.user.username} - DM`
                 }, Response: ${aiRating}`,
             );
-            
+
             await interaction.editReply(`Now playing: **${trackInfo}**\nAI rating: ${aiRating}`);
         } catch (err) {
             console.error(err);

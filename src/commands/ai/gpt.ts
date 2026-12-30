@@ -10,37 +10,10 @@ import { gptModel, openai } from "../../ai/aiSettings.js";
 import getContent from "../../ai/characterPrompt.js";
 import { addHistory, getFormattedHistory } from "../../database/dbHistoryUtils.js";
 import { aiGif } from "../../services/gifs.js";
+import { search, searchTool } from "../../services/search.js";
 import { aiAttachment, createImageAttachments } from "../../utils/attachments.js";
 import { cleanReply } from "../../utils/cleanReply.js";
 import { createIdentityContext } from "../../utils/userIdentities.js";
-import { search } from "../../services/search.js";
-
-const searchTool: OpenAI.Chat.Completions.ChatCompletionTool = {
-    type: "function",
-    function: {
-        name: "websearch",
-        description:
-            "Search the internet for information. Use this tool whenever the user asks to find out, look up, or asks a question about current, recent, latest, or time-sensitive information. Do not answer questions about current information from memory when web search is available. Only skip searching for stable general knowledge or when the user explicitly asks you not to search.",
-        parameters: {
-            type: "object",
-            properties: {
-                query: {
-                    type: "string",
-                    description:
-                        "A concise search query containing the subject and relevant details.",
-                },
-                images: {
-                    type: "boolean",
-                    description:
-                        "Whether to search for images. True only for requests to find or show images; false for normal web research.",
-                },
-            },
-            required: ["query", "images"],
-            additionalProperties: false,
-        },
-        strict: true,
-    },
-};
 
 export async function generateChatCompletion(
     serverId: string | null,
