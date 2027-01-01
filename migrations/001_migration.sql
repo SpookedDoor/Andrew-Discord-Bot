@@ -72,4 +72,13 @@ CREATE TABLE IF NOT EXISTS server_history (
     content TEXT NOT NULL,
     role TEXT NOT NULL,   -- 'user' or 'assistant'
     created_at TIMESTAMP DEFAULT NOW()
-)
+);
+
+-- Settings
+CREATE TABLE IF NOT EXISTS settings (
+    id SERIAL PRIMARY KEY,
+    base_url TEXT,
+    api_key TEXT,
+    model TEXT,
+    image_model TEXT
+);

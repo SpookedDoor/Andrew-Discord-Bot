@@ -6,12 +6,15 @@ import {
     TextChannel,
 } from "discord.js";
 import type OpenAI from "openai";
-import { gptModel, openai } from "../../ai/aiSettings.js";
+import { getClient, getSettings } from "../../ai/aiSettings.js";
 import getContent from "../../ai/characterPrompt.js";
 import { search, searchTool } from "../../services/search.js";
 import { cleanReply } from "../../utils/cleanReply.js";
 
 const LASTFM_API_KEY = process.env.LASTFM_API_KEY;
+
+const openai = await getClient();
+const { model } = await getSettings();
 
 type TrackInfo = {
     name: string;
@@ -103,7 +106,7 @@ async function rateSong(trackInfo: string, extraInfo: string | null) {
     ];
 
     let response = await openai.chat.completions.create({
-        model: gptModel,
+        model,
         messages,
         temperature: 0.8,
         tools: [searchTool],
@@ -127,7 +130,7 @@ async function rateSong(trackInfo: string, extraInfo: string | null) {
     }
 
     response = await openai.chat.completions.create({
-        model: gptModel,
+        model,
         messages,
         temperature: 0.8,
         tool_choice: "none",
@@ -194,7 +197,7 @@ export default {
             const aiRating = await rateSong(trackInfo, extraInfo);
 
             console.log(
-                `Model used: ${gptModel}, Location: ${
+                `Model used: ${model}, Location: ${
                     interaction.guild && interaction.channel instanceof TextChannel
                         ? `${interaction.guild.name} - ${interaction.channel.name}`
                         : `${interaction.user.username} - DM`

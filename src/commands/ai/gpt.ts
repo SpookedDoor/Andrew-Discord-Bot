@@ -6,7 +6,7 @@ import {
     TextChannel,
 } from "discord.js";
 import type OpenAI from "openai";
-import { gptModel, openai } from "../../ai/aiSettings.js";
+import { getClient, getSettings } from "../../ai/aiSettings.js";
 import getContent from "../../ai/characterPrompt.js";
 import { addHistory, getFormattedHistory } from "../../database/dbHistoryUtils.js";
 import { aiGif } from "../../services/gifs.js";
@@ -15,12 +15,14 @@ import { aiAttachment, createImageAttachments } from "../../utils/attachments.js
 import { cleanReply } from "../../utils/cleanReply.js";
 import { createIdentityContext } from "../../utils/userIdentities.js";
 
+const openai = await getClient();
+const { model } = await getSettings();
+
 export async function generateChatCompletion(
     serverId: string | null,
     userId: string,
     prompt: string,
     finalPrompt: string,
-    model: string,
     username: string,
     client: Client,
 ) {
@@ -93,7 +95,6 @@ export default {
         ),
     async execute(interaction: ChatInputCommandInteraction) {
         const prompt = interaction.options.getString("prompt");
-        const model = gptModel;
 
         try {
             await interaction.deferReply();
@@ -111,7 +112,6 @@ export default {
                 interaction.user.id,
                 prompt ?? "",
                 prompt ?? "",
-                model,
                 interaction.user.username,
                 interaction.client,
             );

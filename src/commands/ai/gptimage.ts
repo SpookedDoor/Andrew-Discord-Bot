@@ -7,7 +7,7 @@ import {
     TextChannel,
 } from "discord.js";
 import path from "path";
-import { gptModel, gptimageModel, openai } from "../../ai/aiSettings.js";
+import { getClient, getSettings } from "../../ai/aiSettings.js";
 import getContent from "../../ai/characterPrompt.js";
 import { addHistory, getFormattedHistory } from "../../database/dbHistoryUtils.js";
 import { aiGif } from "../../services/gifs.js";
@@ -15,6 +15,9 @@ import { searchSauceNAO } from "../../services/saucenao.js";
 import { aiAttachment } from "../../utils/attachments.js";
 import { cleanReply } from "../../utils/cleanReply.js";
 import { createIdentityContext } from "../../utils/userIdentities.js";
+
+const openai = await getClient();
+const { model, imageModel } = await getSettings();
 
 export async function describeImage(
     prompt = "Describe this image",
@@ -91,14 +94,14 @@ export async function generateImagePrompt(
 
     const history = await getFormattedHistory(serverId, userId, 10);
     const { displayName, identityContext } = await createIdentityContext(userId, username, client);
-    const preresponse = await describeImage(prompt, imageUrl, gptimageModel, saucenaoResults);
+    const preresponse = await describeImage(prompt, imageUrl, imageModel, saucenaoResults);
     console.log(`\nResponse from vision model: ${preresponse}\n`);
 
     const fullPrompt = `Another person has described this image for you, put it in your own words as Andrew. Keep it short.
     ${saucenaoResults ? `Reverse image results: ${saucenaoResults}\n` : ""}Description: ${preresponse}\nPrompt from ${displayName}: ${finalPrompt}`;
 
     const response = await openai.chat.completions.create({
-        model: gptModel,
+        model,
         messages: [
             { role: "system", content: `${await getContent(fullPrompt)}\n\n${identityContext}` },
             ...history,
@@ -127,7 +130,7 @@ export async function generateImagePrompt(
     );
     await addHistory(serverId, userId, "Andrew", "Andrew: " + reply, "assistant");
 
-    console.log(`Model used: ${gptModel}\nResponse: ${reply}`);
+    console.log(`Model used: ${model}\nResponse: ${reply}`);
     return reply;
 }
 
@@ -147,12 +150,11 @@ export default {
         const prompt =
             interaction.options.getString("prompt") ||
             "Hey Andrew, describe this image and tell me what you think of this?";
-        const model = gptimageModel;
 
         await interaction.deferReply();
         try {
             console.log(
-                `Model used: ${model}, Location: ${
+                `Model used: ${imageModel}, Location: ${
                     interaction.guild && interaction.channel instanceof TextChannel
                         ? `${interaction.guild.name} - ${interaction.channel.name}`
                         : `${interaction.user.username} - DM`

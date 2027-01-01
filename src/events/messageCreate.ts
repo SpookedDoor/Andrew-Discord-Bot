@@ -1,11 +1,13 @@
 import { AttachmentBuilder, Events, Message, MessageFlags } from "discord.js";
-import { gptModel, gptimageModel } from "../ai/aiSettings.js";
+import { getSettings } from "../ai/aiSettings.js";
 import { generateChatCompletion } from "../commands/ai/gpt.js";
 import { generateImagePrompt } from "../commands/ai/gptimage.js";
 import db from "../database/db.js";
 import { getHelloFollowup, getRandomMessage } from "../database/messageDatabase.js";
 import { aiGif } from "../services/gifs.js";
 import { aiAttachment } from "../utils/attachments.js";
+
+const { model, imageModel } = await getSettings();
 
 export default {
     name: Events.MessageCreate,
@@ -158,7 +160,6 @@ export default {
 
                     let prompt = message.content.replace(/<@!?(\d+)>/, "").trim();
                     let finalPrompt = prompt;
-                    let model = gptModel;
                     let imageUrl = null;
                     let reply;
 
@@ -187,9 +188,8 @@ export default {
                     }
 
                     if (imageUrl) {
-                        model = gptimageModel;
                         console.log(
-                            `Model used: ${model}, Location: ${message.guild.name} - ${message.channel.name}, Prompt: ${prompt}\nImage URL: ${imageUrl}`,
+                            `Model used: ${imageModel}, Location: ${message.guild.name} - ${message.channel.name}, Prompt: ${prompt}\nImage URL: ${imageUrl}`,
                         );
                         reply = await generateImagePrompt(
                             message.guild.id,
@@ -214,7 +214,6 @@ export default {
                                 message.author.id,
                                 prompt,
                                 finalPrompt,
-                                model,
                                 message.author.username,
                                 message.client,
                             );
