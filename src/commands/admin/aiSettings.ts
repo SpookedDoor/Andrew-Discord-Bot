@@ -1,5 +1,5 @@
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from "discord.js";
-import { updateSettings } from "../../ai/aiSettings.js";
+import { getSettings, updateSettings } from "../../ai/aiSettings.js";
 
 export default {
     data: new SlashCommandBuilder()
@@ -39,10 +39,9 @@ export default {
         const apiKey = interaction.options.getString("apikey");
 
         if (!model && !imageModel && !baseURL && !apiKey) {
-            await interaction.reply({
-                content: "No settings provided",
-                flags: MessageFlags.Ephemeral,
-            });
+            const { model, imageModel, baseURL } = await getSettings();
+            const content = `**Current Settings**\nModel: ${model}\nImage Model: ${imageModel}\nBase URL: ${baseURL}`;
+            await interaction.reply({ content, flags: MessageFlags.Ephemeral });
             return;
         }
 
@@ -58,9 +57,9 @@ export default {
         }
 
         let content = "Settings updated!\n";
-        if (model) content += `Model: ${model}`;
-        if (imageModel) content += `Image Model: ${imageModel}`;
-        if (baseURL) content += `Base URL: ${baseURL}`;
+        if (model) content += `Model: ${model}\n`;
+        if (imageModel) content += `Image Model: ${imageModel}\n`;
+        if (baseURL) content += `Base URL: ${baseURL}\n`;
         if (apiKey) content += `API Key: Updated`;
 
         await interaction.reply({ content, flags: MessageFlags.Ephemeral });
