@@ -12,12 +12,9 @@ function resolve(value: string): string {
     if (value.startsWith("env:")) {
         const key = value.slice(4);
         const resolved = process.env[key];
-
         if (!resolved) throw new Error(`Missing environment variable: ${key}`);
-
         return resolved;
     }
-
     return value;
 }
 
@@ -65,7 +62,22 @@ export async function updateSettings(
     );
 }
 
-export async function getClient() {
-    const { baseURL, apiKey } = await getSettings();
-    return new OpenAI({ baseURL, apiKey: resolve(apiKey) });
+let cachedClient: OpenAI | null = null;
+
+let cachedConfig: {
+    baseURL: string;
+    apiKey: string;
+} | null = null;
+
+export async function getClient(settings?: Settings) {
+    const currentSettings = settings ?? (await getSettings());
+    const baseURL = currentSettings.baseURL;
+    const apiKey = resolve(currentSettings.apiKey);
+
+    if (!cachedClient || cachedConfig?.baseURL !== baseURL || cachedConfig?.apiKey !== apiKey) {
+        cachedClient = new OpenAI({ baseURL, apiKey });
+        cachedConfig = { baseURL, apiKey };
+    }
+
+    return cachedClient;
 }

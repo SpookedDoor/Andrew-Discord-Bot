@@ -13,9 +13,6 @@ import { cleanReply } from "../../utils/cleanReply.js";
 
 const LASTFM_API_KEY = process.env.LASTFM_API_KEY;
 
-const openai = await getClient();
-const { model } = await getSettings();
-
 type TrackInfo = {
     name: string;
     listeners: number;
@@ -88,8 +85,14 @@ async function getRelevantInfo(artist: string, track: string): Promise<string | 
         .join("\n");
 }
 
-async function rateSong(trackInfo: string, extraInfo: string | null) {
+async function rateSong(trackInfo: string, extraInfo: string | null, location: string) {
+    const settings = await getSettings();
+    const openai = await getClient(settings);
+    const { model } = settings;
+
     const prompt = `Rate this song: ${trackInfo}`;
+
+    console.log(`Model used: ${model}, Location: ${location}, Prompt: ${prompt}`);
 
     const finalPrompt = [
         prompt,
@@ -143,7 +146,9 @@ async function rateSong(trackInfo: string, extraInfo: string | null) {
         throw new Error("Empty or invalid AI response");
     }
 
-    return cleanReply(content || "No rating");
+    console.log(`Response: ${content}`);
+
+    return cleanReply(content);
 }
 
 export default {
@@ -193,16 +198,14 @@ export default {
         );
 
         await interaction.deferReply();
-        try {
-            const aiRating = await rateSong(trackInfo, extraInfo);
 
-            console.log(
-                `Model used: ${model}, Location: ${
-                    interaction.guild && interaction.channel instanceof TextChannel
-                        ? `${interaction.guild.name} - ${interaction.channel.name}`
-                        : `${interaction.user.username} - DM`
-                }, Response: ${aiRating}`,
-            );
+        try {
+            const location =
+                interaction.guild && interaction.channel instanceof TextChannel
+                    ? `${interaction.guild.name} - ${interaction.channel.name}`
+                    : `${interaction.user.username} - DM`;
+
+            const aiRating = await rateSong(trackInfo, extraInfo, location);
 
             await interaction.editReply(`Now playing: **${trackInfo}**\nAI rating: ${aiRating}`);
         } catch (err) {

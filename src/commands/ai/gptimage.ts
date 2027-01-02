@@ -6,6 +6,7 @@ import {
     SlashCommandBuilder,
     TextChannel,
 } from "discord.js";
+import type OpenAI from "openai";
 import path from "path";
 import { getClient, getSettings } from "../../ai/aiSettings.js";
 import getContent from "../../ai/characterPrompt.js";
@@ -16,12 +17,10 @@ import { aiAttachment } from "../../utils/attachments.js";
 import { cleanReply } from "../../utils/cleanReply.js";
 import { createIdentityContext } from "../../utils/userIdentities.js";
 
-const openai = await getClient();
-const { model, imageModel } = await getSettings();
-
 export async function describeImage(
     prompt = "Describe this image",
     imageUrl: string,
+    openai: OpenAI,
     model: string,
     saucenaoResults: string,
 ) {
@@ -80,8 +79,17 @@ export async function generateImagePrompt(
     finalPrompt: string,
     imageUrl: string,
     username: string,
+    location: string,
     client: Client,
 ) {
+    const settings = await getSettings();
+    const openai = await getClient(settings);
+    const { model, imageModel } = settings;
+
+    console.log(
+        `Model used: ${imageModel}, Location: ${location}, Prompt: ${prompt}\nImage URL: ${imageUrl}`,
+    );
+
     const results = await searchSauceNAO(imageUrl);
     let saucenaoResults = "";
     if (results) {
@@ -94,7 +102,7 @@ export async function generateImagePrompt(
 
     const history = await getFormattedHistory(serverId, userId, 10);
     const { displayName, identityContext } = await createIdentityContext(userId, username, client);
-    const preresponse = await describeImage(prompt, imageUrl, imageModel, saucenaoResults);
+    const preresponse = await describeImage(prompt, imageUrl, openai, imageModel, saucenaoResults);
     console.log(`\nResponse from vision model: ${preresponse}\n`);
 
     const fullPrompt = `Another person has described this image for you, put it in your own words as Andrew. Keep it short.
@@ -153,13 +161,10 @@ export default {
 
         await interaction.deferReply();
         try {
-            console.log(
-                `Model used: ${imageModel}, Location: ${
-                    interaction.guild && interaction.channel instanceof TextChannel
-                        ? `${interaction.guild.name} - ${interaction.channel.name}`
-                        : `${interaction.user.username} - DM`
-                }, Prompt: ${prompt}\nImage URL: ${imageUrl}`,
-            );
+            const location =
+                interaction.guild && interaction.channel instanceof TextChannel
+                    ? `${interaction.guild.name} - ${interaction.channel.name}`
+                    : `${interaction.user.username} - DM`;
 
             const reply = await generateImagePrompt(
                 interaction.guild?.id as string | null,
@@ -168,6 +173,7 @@ export default {
                 prompt,
                 imageUrl,
                 interaction.user.username,
+                location,
                 interaction.client,
             );
 

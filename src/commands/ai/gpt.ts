@@ -15,17 +15,21 @@ import { aiAttachment, createImageAttachments } from "../../utils/attachments.js
 import { cleanReply } from "../../utils/cleanReply.js";
 import { createIdentityContext } from "../../utils/userIdentities.js";
 
-const openai = await getClient();
-const { model } = await getSettings();
-
 export async function generateChatCompletion(
     serverId: string | null,
     userId: string,
     prompt: string,
     finalPrompt: string,
     username: string,
+    location: string,
     client: Client,
 ) {
+    const settings = await getSettings();
+    const openai = await getClient(settings);
+    const { model } = settings;
+
+    console.log(`Model used: ${model}, Location: ${location}, Prompt: ${prompt}`);
+
     const history = await getFormattedHistory(serverId, userId, 20);
     const { displayName, identityContext } = await createIdentityContext(userId, username, client);
 
@@ -82,7 +86,7 @@ export async function generateChatCompletion(
     await addHistory(serverId, userId, displayName, displayName + ": " + prompt, "user");
     await addHistory(serverId, userId, "Andrew", "Andrew: " + reply, "assistant");
 
-    console.log(`AI response: ${reply}`);
+    console.log(`Response: ${reply}`);
     return { reply, imageAttachments };
 }
 
@@ -99,13 +103,10 @@ export default {
         try {
             await interaction.deferReply();
 
-            console.log(
-                `Model used: ${model}, Location: ${
-                    interaction.guild && interaction.channel instanceof TextChannel
-                        ? `${interaction.guild.name} - ${interaction.channel.name}`
-                        : `${interaction.user.username} - DM`
-                }, Prompt: ${prompt}`,
-            );
+            const location =
+                interaction.guild && interaction.channel instanceof TextChannel
+                    ? `${interaction.guild.name} - ${interaction.channel.name}`
+                    : `${interaction.user.username} - DM`;
 
             const { reply, imageAttachments } = await generateChatCompletion(
                 interaction.guild?.id ?? null,
@@ -113,6 +114,7 @@ export default {
                 prompt ?? "",
                 prompt ?? "",
                 interaction.user.username,
+                location,
                 interaction.client,
             );
 

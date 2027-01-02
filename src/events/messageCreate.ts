@@ -187,10 +187,9 @@ export default {
                         }
                     }
 
+                    const location = `${message.guild.name} - ${message.channel.name}`;
+
                     if (imageUrl) {
-                        console.log(
-                            `Model used: ${imageModel}, Location: ${message.guild.name} - ${message.channel.name}, Prompt: ${prompt}\nImage URL: ${imageUrl}`,
-                        );
                         reply = await generateImagePrompt(
                             message.guild.id,
                             message.author.id,
@@ -198,6 +197,7 @@ export default {
                             finalPrompt,
                             imageUrl,
                             message.author.username,
+                            location,
                             message.client,
                         );
                     }
@@ -205,9 +205,6 @@ export default {
                     let imageAttachments: AttachmentBuilder[] = [];
 
                     if (!reply) {
-                        console.log(
-                            `Model used: ${model}, Location: ${message.guild.name} - ${message.channel.name}, Prompt: ${prompt}`,
-                        );
                         const { reply: response, imageAttachments: images } =
                             await generateChatCompletion(
                                 message.guild.id,
@@ -215,6 +212,7 @@ export default {
                                 prompt,
                                 finalPrompt,
                                 message.author.username,
+                                location,
                                 message.client,
                             );
                         reply = response;
